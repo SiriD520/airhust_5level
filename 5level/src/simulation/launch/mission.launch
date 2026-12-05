@@ -58,5 +58,5 @@
     <!-- 随机摆放柱子、门、方环、二维码和图片 -->
     <node if="$(arg randomize)" name="mission_spawner" pkg="airhust_complete_mission"
           type="spawn_random.py" output="screen"/>
-          <include file="$(find airhust_complete_mission)/launch/cloud_register_mapping.launch"/>
+          <include file="$(find airhust_simulation)/launch/cloud_register_mapping.launch"/>
 </launch>
