@@ -52,20 +52,24 @@ class Detector(object):
         if self.yolo is None:
             return None
         try:
-            res = self.yolo.predict(img, conf=self.conf, verbose=False)
+            res = self.yolo.predict(img, imgsz=320, conf=0.15, verbose=False)
         except Exception as exc:
             rospy.logwarn_throttle(10.0, "yolo detect failed: %s", exc)
             return None
         boxes = res[0].boxes
         if boxes is None or len(boxes) == 0:
             return None
-        idx = int(boxes.cls[0].item())
-        conf = float(boxes.conf[0].item())
+        i = int(boxes.conf.argmax())
+        idx = int(boxes.cls[i].item())
+        conf = float(boxes.conf[i].item())
         if idx < len(self.names):
             name = self.names[idx]
         else:
             name = str(res[0].names.get(idx, idx))
-        x1, y1, x2, y2 = boxes.xyxy[0].tolist()
+        threshold = 0.25 if name == 'pangu' else self.conf
+        if conf < threshold:
+            return None
+        x1, y1, x2, y2 = boxes.xyxy[i].tolist()
         return {
             "name": name,
             "conf": conf,

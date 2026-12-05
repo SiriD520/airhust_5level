@@ -207,7 +207,7 @@ class VisMission(object):
             rospy.sleep(0.1)
         return None
 
-    def see_pad(self, want, tries=20):
+    def see_pad(self, want, tries=40):
         best = None
         for _ in range(tries):
             img = self.grab()
