@@ -1,0 +1,24 @@
+<?xml version="1.0"?>
+<launch>
+    <arg name="lidar_topic" default="/livox/lidar"/>
+    <arg name="model_states_topic" default="/gazebo/model_states"/>
+    <arg name="lidar_msg_type" default="auto"/>
+    <arg name="model_name" default=""/>
+    <arg name="map_frame" default="world"/>
+    <arg name="tf_parent_frame" default="map"/>
+    <arg name="publish_map_to_world_tf" default="true"/>
+    <arg name="voxel_leaf_size" default="0.05"/>
+    <arg name="min_range" default="0.15"/>  //gai
+
+    <node pkg="airhust_complete_mission" type="cloud_register_mapper" name="cloud_register_mapping" output="screen">
+        <param name="lidar_topic" value="$(arg lidar_topic)"/>
+        <param name="model_states_topic" value="$(arg model_states_topic)"/>
+        <param name="lidar_msg_type" value="$(arg lidar_msg_type)"/>
+        <param name="model_name" value="$(arg model_name)"/>
+        <param name="map_frame" value="$(arg map_frame)"/>
+        <param name="tf_parent_frame" value="$(arg tf_parent_frame)"/>
+        <param name="publish_map_to_world_tf" value="$(arg publish_map_to_world_tf)"/>
+        <param name="voxel_leaf_size" value="$(arg voxel_leaf_size)"/>
+        <param name="min_range" value="$(arg min_range)"/>
+    </node>
+</launch>

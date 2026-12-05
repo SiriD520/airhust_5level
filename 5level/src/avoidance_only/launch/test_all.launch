@@ -1,0 +1,11 @@
+<launch>
+ 
+
+  
+
+  <!-- 3. 点云转发给你队友 -->
+  <node pkg="topic_tools" type="relay" name="to_filtered" args="/cloud_registered /filtered_cloud"/>
+
+  <!-- 4. 队友的柱子检测 -->
+  <node pkg="avoidance_only" type="pillar_detector" name="pillar_detector" output="screen"/>
+</launch>

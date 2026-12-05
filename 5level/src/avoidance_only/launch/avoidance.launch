@@ -1,0 +1,9 @@
+<launch>
+    <!-- 1. 加载你的参数配置 -->
+    <rosparam command="load" file="$(find avoidance_only)/config/avoidance.yaml" />
+    
+    <!-- 2. 启动你的完整节点（包含起飞、避障、判断目标） -->
+    <node pkg="avoidance_only" type="avoidance_node" name="avoidance_node" output="screen" />
+    
+    <!-- 如果你还需要启动 mavros 或者其他的，也可以在这里 include -->
+</launch>
