@@ -171,7 +171,7 @@ class VisMission(object):
             rospy.sleep(0.1)
         return False
 
-    def goto(self, x, y, z=None, timeout=35.0):
+    def goto(self, x, y, z=None, timeout=12.0):
         z = self.z if z is None else z
         self.set_tgt(x, y, z)
         end = rospy.Time.now() + rospy.Duration(timeout)
@@ -192,7 +192,7 @@ class VisMission(object):
         rospy.logwarn("goto timeout (%.2f, %.2f, %.2f)", x, y, z)
         return False
 
-    def read_qr(self, timeout=20.0):
+    def read_qr(self, timeout=10.0):
         seen = {}
         end = rospy.Time.now() + rospy.Duration(timeout)
         while not rospy.is_shutdown() and rospy.Time.now() < end:
@@ -207,7 +207,7 @@ class VisMission(object):
             rospy.sleep(0.1)
         return None
 
-    def see_pad(self, want, tries=40):
+    def see_pad(self, want, tries=15):
         best = None
         for _ in range(tries):
             img = self.grab()
