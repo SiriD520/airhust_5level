@@ -1,0 +1,29 @@
+.DS_Store
+Thumbs.db
+
+# Catkin
+**/build/
+**/devel/
+**/install/
+**/.catkin_tools/
+**/.catkin_workspace
+
+# Generated training data and runs
+5level/train/
+5level/src/airhust_complete_mission/train/
+*.cache
+*.pyc
+__pycache__/
+
+# Downloaded base weights
+yolov8n.pt
+
+# LaTeX intermediates
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+*.xdv

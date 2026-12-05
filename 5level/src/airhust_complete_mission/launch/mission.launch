@@ -1,0 +1,95 @@
+<?xml version="1.0"?>
+<launch>
+    <!-- 无人机出生点：起步区的 H 上，机头朝 +x -->
+    <arg name="x" default="-9.5"/>
+    <arg name="y" default="-4"/>
+    <arg name="z" default="0.1"/>
+    <arg name="R" default="0"/>
+    <arg name="P" default="0"/>
+    <arg name="Y" default="0"/>
+
+    <!-- 模型和地图 -->
+    <arg name="vehicle" default="iris"/>
+    <arg name="world" default="$(find airhust_complete_mission)/worlds/mission.world"/>
+    <arg name="sdf" default="$(find airhust_complete_mission)/models/iris_down_cam_inline/model.sdf"/>
+
+    <!-- gazebo -->
+    <arg name="gui" default="true"/>
+    <arg name="debug" default="false"/>
+    <arg name="verbose" default="false"/>
+    <arg name="paused" default="false"/>
+    <arg name="respawn_gazebo" default="true"/>
+    <!-- MAVROS -->
+    <arg name="fcu_url" default="udp://:14540@localhost:14557"/>
+    <arg name="gcs_url" default="udp://@127.0.0.1:14550"/>
+    <arg name="respawn_mavros" default="false"/>
+    <!-- PX4 -->
+    <arg name="interactive" default="true"/>
+    <!-- 随机布置 -->
+    <arg name="randomize" default="true"/>
+    <arg name="seed" default="0"/>
+
+    <!-- PX4 的 iris 必须排在 simulation/models 前面；后者在部分镜像里是自包含的坏模型。 -->
+    <env name="GAZEBO_MODEL_PATH" value="$(find airhust_complete_mission)/models:$(env HOME)/PX4-Autopilot/Tools/simulation/gazebo/sitl_gazebo/models:$(env HOME)/PX4-Autopilot/Tools/sitl_gazebo/models:$(optenv GAZEBO_MODEL_PATH)" />
+    <env name="GAZEBO_PLUGIN_PATH" value="$(env HOME)/PX4-Autopilot/build/px4_sitl_default/build_gazebo:/opt/ros/noetic/lib:$(optenv GAZEBO_PLUGIN_PATH)" />
+    <env name="LD_LIBRARY_PATH" value="$(env HOME)/PX4-Autopilot/build/px4_sitl_default/build_gazebo:$(optenv LD_LIBRARY_PATH)" />
+
+    <include file="$(find px4)/launch/posix_sitl.launch">
+        <arg name="x" value="$(arg x)"/>
+        <arg name="y" value="$(arg y)"/>
+        <arg name="z" value="$(arg z)"/>
+        <arg name="R" value="$(arg R)"/>
+        <arg name="P" value="$(arg P)"/>
+        <arg name="Y" value="$(arg Y)"/>
+        <arg name="world" value="$(arg world)"/>
+        <arg name="vehicle" value="$(arg vehicle)"/>
+        <arg name="sdf" value="$(arg sdf)"/>
+        <arg name="gui" value="$(arg gui)"/>
+        <arg name="interactive" value="$(arg interactive)"/>
+        <arg name="debug" value="$(arg debug)"/>
+        <arg name="verbose" value="$(arg verbose)"/>
+        <arg name="paused" value="$(arg paused)"/>
+        <arg name="respawn_gazebo" value="$(arg respawn_gazebo)"/>
+    </include>
+
+    <include file="$(find mavros)/launch/px4.launch">
+        <arg name="gcs_url" value="$(arg gcs_url)"/>
+        <arg name="fcu_url" value="$(arg fcu_url)"/>
+        <arg name="respawn_mavros" value="$(arg respawn_mavros)"/>
+    </include>
+
+    <!-- 随机摆放柱子、门、方环、二维码和图片 -->
+    <node if="$(arg randomize)" name="mission_spawner" pkg="airhust_complete_mission"
+          type="spawn_random.py" output="screen"/>
+
+    <!-- 视觉方向任务节点：通道直行 + 二维码识别 + 图片板识别 + 降落 -->
+    <arg name="camera_topic" default="/usb_cam/image_raw"/>
+    <arg name="yolo_model" default="$(find airhust_complete_mission)/models/pad_yolo.pt"/>
+    <arg name="conf" default="0.5"/>
+    <arg name="fly_z" default="1.2"/>
+    <arg name="tol" default="0.18"/>
+    <arg name="hold_t" default="3.0"/>
+    <arg name="px_tol" default="45.0"/>
+    <arg name="sign_x" default="-1.0"/>
+    <arg name="sign_y" default="-1.0"/>
+    <arg name="scale_x" default="0.0031"/>
+    <arg name="scale_y" default="0.0026"/>
+    <arg name="x0" default="0.0"/>
+    <arg name="y0" default="0.0"/>
+    <node name="seesee" pkg="airhust_complete_mission"
+          type="seesee.py" output="screen">
+      <param name="camera_topic" value="$(arg camera_topic)"/>
+      <param name="yolo_model" value="$(arg yolo_model)"/>
+      <param name="conf" value="$(arg conf)"/>
+      <param name="z" value="$(arg fly_z)"/>
+      <param name="tol" value="$(arg tol)"/>
+      <param name="hold_t" value="$(arg hold_t)"/>
+      <param name="px_tol" value="$(arg px_tol)"/>
+      <param name="sign_x" value="$(arg sign_x)"/>
+      <param name="sign_y" value="$(arg sign_y)"/>
+      <param name="scale_x" value="$(arg scale_x)"/>
+      <param name="scale_y" value="$(arg scale_y)"/>
+      <param name="x0" value="$(arg x0)"/>
+      <param name="y0" value="$(arg y0)"/>
+    </node>
+</launch>
