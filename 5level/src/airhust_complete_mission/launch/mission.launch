@@ -65,13 +65,13 @@
     <!-- Livox 点云转换到世界系：由 C++ 节点完成，供 C++ 总控避障使用 -->
     <include file="$(find airhust_simulation)/launch/cloud_register_mapping.launch"/>
 
-    <!-- 视觉节点：只负责二维码解码和 YOLO 识别，不做飞行控制 -->
+    <!-- 视觉节点 seesee：只负责二维码解码和 YOLO 识别，不做飞行控制 -->
     <arg name="camera_topic" default="/usb_cam/image_raw"/>
     <arg name="yolo_model" default="$(find airhust_complete_mission)/models/pad_yolo.pt"/>
     <arg name="conf" default="0.5"/>
     <arg name="scan_tries" default="15"/>
-    <node name="vision_node" pkg="airhust_complete_mission"
-          type="vision_node.py" output="screen">
+    <node name="seesee" pkg="airhust_complete_mission"
+          type="seesee.py" output="screen">
       <param name="camera_topic" value="$(arg camera_topic)"/>
       <param name="yolo_model" value="$(arg yolo_model)"/>
       <param name="conf" value="$(arg conf)"/>
