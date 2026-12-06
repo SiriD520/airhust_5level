@@ -1,4 +1,4 @@
-> 架构说明以 `docs/final_integration.md` 为准：当前版本是 C++ `mission_control` + Python `seesee` 视觉节点；下文出现的 `mission_control.py` 为旧版 Python 总控，已不在 launch 中运行。
+> 系统架构、任务流程与运行说明见 [`docs/final_integration.md`](docs/final_integration.md)。
 
 # AIRHUST 5level
 
