@@ -196,6 +196,10 @@ int main(int argc, char** argv) {
   ros::Publisher vision_req_pub =
       nh.advertise<std_msgs::String>("/vision/request", 2);
 
+  // 后台处理订阅回调，保证等待键盘输入期间也能收到 mission_spawner 的布局。
+  ros::AsyncSpinner spinner(2);
+  spinner.start();
+
   ros::ServiceClient arming_client =
       nh.serviceClient<mavros_msgs::CommandBool>("mavros/cmd/arming");
   ros::ServiceClient set_mode_client =
