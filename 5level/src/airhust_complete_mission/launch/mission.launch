@@ -84,8 +84,10 @@
     <arg name="scale_x" default="0.0031"/>
     <arg name="scale_y" default="0.0026"/>
     <arg name="px_tol" default="45.0"/>
+    <arg name="require_start" default="false"/>
     <node name="mission_control" pkg="avoidance_only"
           type="mission_control" output="screen" required="true">
+      <param name="require_start" value="$(arg require_start)"/>
       <param name="sign_x" value="$(arg sign_x)"/>
       <param name="sign_y" value="$(arg sign_y)"/>
       <param name="scale_x" value="$(arg scale_x)"/>

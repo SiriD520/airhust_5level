@@ -201,19 +201,27 @@ int main(int argc, char** argv) {
   const float err_max = 0.12f;
   ros::Rate rate(20.0);
 
-  std::string start_line;
-  std::cout << "安全检查：输入 1 并回车后解锁起飞" << std::endl;
-  bool start_ok = false;
-  while (ros::ok() && std::getline(std::cin, start_line)) {
-    if (!start_line.empty() && start_line.back() == '\r') {
-      start_line.pop_back();
+  std::string require_start_str = "false";
+  nh.param<std::string>("require_start", require_start_str, "false");
+  const bool require_start =
+      (require_start_str == "1" || require_start_str == "true");
+
+  bool start_ok = true;
+  if (require_start) {
+    start_ok = false;
+    std::string start_line;
+    std::cout << "安全检查：输入 1 并回车后解锁起飞" << std::endl;
+    while (ros::ok() && std::getline(std::cin, start_line)) {
+      if (!start_line.empty() && start_line.back() == '\r') {
+        start_line.pop_back();
+      }
+      if (start_line == "1") {
+        start_ok = true;
+        break;
+      }
+      ROS_ERROR("未输入 1，任务取消，实际输入=[%s]", start_line.c_str());
+      return 1;
     }
-    if (start_line == "1") {
-      start_ok = true;
-      break;
-    }
-    ROS_ERROR("未输入 1，任务取消，实际输入=[%s]", start_line.c_str());
-    return 1;
   }
   if (!start_ok) {
     ROS_ERROR("stdin 已关闭，未收到起飞确认");
