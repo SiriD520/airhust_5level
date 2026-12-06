@@ -1,3 +1,5 @@
+> 架构说明以 `docs/final_integration.md` 为准：当前版本是 C++ `mission_control` + Python `seesee` 视觉节点；下文出现的 `mission_control.py` 为旧版 Python 总控，已不在 launch 中运行。
+
 # AIRHUST 5level
 
 AIRHUST 2026 第五关最终整合工程。项目使用 ROS Noetic、PX4 SITL、Gazebo、MAVROS、OpenCV 和 YOLO，通过一个总控状态机完成：
