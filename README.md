@@ -45,13 +45,15 @@ airhust_5level/
 │       │   ├── launch/mission.launch
 │       │   ├── models/pad_yolo.pt
 │       │   └── scripts/
-│       │       ├── mission_control.py  # 总控状态机
-│       │       ├── mission_planner.py  # 随机场景路径规划
-│       │       ├── pad_detect.py       # 二维码与 YOLO
+│       │       ├── pad_detect.py       # 二维码与 YOLO 算法
+│       │       ├── seesee.py           # 视觉识别节点
 │       │       ├── spawn_random.py     # 随机场景
 │       │       └── train.py
 │       ├── avoidance_only
+│       │   ├── src/mission_control.cpp # C++ 总控状态机
+│       │   └── include/avoidance.h     # 人工势场避障
 │       └── simulation
+│           └── src/cloud_register_mapper.cpp # Livox 点云注册
 └── docs/
 ```
 
@@ -70,12 +72,14 @@ git clone https://github.com/SiriD520/airhust_5level.git
 cd airhust_5level/5level
 
 source /opt/ros/noetic/setup.zsh
-source ~/airhust_ws/devel/setup.zsh
+if [ -f "$HOME/airhust_ws/devel/setup.zsh" ]; then
+  source "$HOME/airhust_ws/devel/setup.zsh"
+fi
 catkin_make
 source devel/setup.zsh
 export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilot/Tools/sitl_gazebo
 
-roslaunch airhust_complete_mission mission.launch
+roslaunch airhust_complete_mission mission.launch gui:=true
 ```
 
 `roslaunch` 启动后，在各节点和相机准备完成时，终端会显示：
@@ -86,23 +90,55 @@ roslaunch airhust_complete_mission mission.launch
 
 只有输入 `1` 并回车才会进入 OFFBOARD 和解锁流程。输入其他内容会取消任务。
 
+### 虚拟机运行流程
+
+在虚拟机里打开终端，完整执行：
+
+```bash
+cd ~/airhust_5level/5level
+
+source /opt/ros/noetic/setup.zsh
+
+if [ -f "$HOME/airhust_ws/devel/setup.zsh" ]; then
+  source "$HOME/airhust_ws/devel/setup.zsh"
+fi
+
+catkin_make
+source devel/setup.zsh
+
+export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilot/Tools/sitl_gazebo
+
+roslaunch airhust_complete_mission mission.launch gui:=true
+```
+
+等待终端出现：
+
+```text
+安全检查：输入 1 并回车后解锁起飞
+```
+
+输入 `1` 并回车，无人机才会进入 OFFBOARD、解锁并起飞。只有改过代码时才需要重新 `catkin_make`，只改 launch 参数时直接从 `cd` 和 `roslaunch` 那几步开始。
+
+如果默认 shell 是 bash，把上面的 `setup.zsh` 换成 `setup.bash` 即可。每个新终端都要重新 `source` 和 `export`。
+
 可调整参数：
 
 ```bash
 roslaunch airhust_complete_mission mission.launch \
+  gui:=true \
   conf:=0.5 \
-  fly_z:=1.2 \
   scan_tries:=15 \
-  clearance:=0.32 \
-  pillar_clearance:=0.55
+  sign_x:=-1.0 \
+  sign_y:=-1.0 \
+  scale_x:=0.0031 \
+  scale_y:=0.0026
 ```
 
 - `conf`：YOLO 置信度阈值
-- `fly_z`：巡航高度
 - `scan_tries`：每块图片板最多检测次数
-- `clearance`：门和墙体的路径安全间距
-- `pillar_clearance`：柱子的路径安全半径
-- `require_start`：起飞安全确认，默认 `true`
+- `sign_x`、`sign_y`：图像像素偏差到本地坐标的修正方向
+- `scale_x`、`scale_y`：图像像素偏差到本地坐标的缩放系数
+- C++ 避障参数在 `5level/src/avoidance_only/config/avoidance.yaml`，包括安全半径、速度限幅和点云切片范围
 
 兼容入口：
 

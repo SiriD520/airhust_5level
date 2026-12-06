@@ -3,9 +3,10 @@
 本目录是 AIRHUST Level 5 Vision Mission 的 Catkin 工作空间。上层
 `README.md` 包含完整的环境、构建、运行和训练说明。
 
-最终版本通过 `mission_control.py` 统一起飞、随机场景避障、穿门、
-二维码识别、YOLO 选板和降落。`roslaunch` 后会等待输入 `1`
-作为起飞安全确认。
+最终版本通过 C++ 的 `avoidance_only/src/mission_control.cpp` 统一起飞、
+随机场景避障、穿门、调用视觉、对准和降落；`seesee.py` 只负责二维码
+和 YOLO 识别，不发飞行指令。`roslaunch` 后会等待输入 `1` 作为起飞
+安全确认。
 
 ## 原始任务说明
 
@@ -42,14 +43,24 @@
 ## 构建与运行
 
 ```bash
-# 在独立仓库的 5level 目录中运行
+# 在虚拟机里，进入仓库的 5level 目录
+cd ~/airhust_5level/5level
+
 source /opt/ros/noetic/setup.zsh
-source ~/airhust_ws/devel/setup.zsh
+
+if [ -f "$HOME/airhust_ws/devel/setup.zsh" ]; then
+  source "$HOME/airhust_ws/devel/setup.zsh"
+fi
+
 catkin_make
 source devel/setup.zsh
 export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilot/Tools/sitl_gazebo
-roslaunch airhust_complete_mission mission.launch
+
+roslaunch airhust_complete_mission mission.launch gui:=true
 ```
+
+启动后等终端出现 `输入 1 确认起飞:`，输入 `1` 并回车。默认 shell 是
+bash 时，把 `setup.zsh` 换成 `setup.bash`。
 
 
 ## 这一关和前面不一样的地方
