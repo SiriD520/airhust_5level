@@ -122,6 +122,17 @@ bool navigate(ros::Publisher& pub, ros::Rate& rate, float gx, float gy,
   ros::Time end = ros::Time::now() + ros::Duration(timeout);
   while (ros::ok() && ros::Time::now() < end) {
     collision_avoidance(gx, gy);
+    if (!std::isfinite(vel_sp_ENU[0])) {
+      vel_sp_ENU[0] = 0.0f;
+    }
+    if (!std::isfinite(vel_sp_ENU[1])) {
+      vel_sp_ENU[1] = 0.0f;
+    }
+    const float v_limit = 0.35f;
+    if (vel_sp_ENU[0] > v_limit) vel_sp_ENU[0] = v_limit;
+    if (vel_sp_ENU[0] < -v_limit) vel_sp_ENU[0] = -v_limit;
+    if (vel_sp_ENU[1] > v_limit) vel_sp_ENU[1] = v_limit;
+    if (vel_sp_ENU[1] < -v_limit) vel_sp_ENU[1] = -v_limit;
     setpoint_raw.type_mask =
         1 + 2 + 32 + 64 + 128 + 256 + 512 + 2048;
     setpoint_raw.coordinate_frame = 1;

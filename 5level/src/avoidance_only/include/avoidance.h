@@ -163,7 +163,8 @@ void collision_avoidance(float target_x,float target_y)
     }
 
     float vel_collision_ENU[2];
-    rotation_yaw(yaw,vel_collision, vel_collision_ENU);//坐标系转换
+    const float use_yaw = std::isfinite(yaw) ? yaw : 0.0f;
+    rotation_yaw(use_yaw, vel_collision, vel_collision_ENU);//坐标系转换
     
 
     vel_sp_ENU[0] = vel_track[0] + vel_collision_ENU[0];
