@@ -231,6 +231,9 @@ def main():
     rospy.loginfo("图片位置: %s" % layout)
     rospy.loginfo("=" * 46)
 
+    # 保持节点存活，确保 C++ 总控能随时读到 latched 的 gate/pad 目标点。
+    rospy.spin()
+
 
 if __name__ == "__main__":
     main()
