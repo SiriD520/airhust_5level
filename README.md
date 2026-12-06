@@ -1,3 +1,5 @@
+> 系统架构、任务流程与运行说明见 [`docs/final_integration.md`](docs/final_integration.md)。
+
 # AIRHUST 5level
 
 AIRHUST 2026 第五关最终整合工程。项目使用 ROS Noetic、PX4 SITL、Gazebo、MAVROS、OpenCV 和 YOLO，通过一个总控状态机完成：
