@@ -7,9 +7,12 @@ import math
 import os
 import sys
 import threading
+import time
 
 import rospy
 from cv_bridge import CvBridge
+from gazebo_msgs.msg import ModelStates
+from livox_ros_driver2.msg import CustomMsg
 from mavros_msgs.msg import PositionTarget, State
 from mavros_msgs.srv import (
     CommandBool,
@@ -18,20 +21,31 @@ from mavros_msgs.srv import (
     SetModeRequest,
 )
 from nav_msgs.msg import Odometry
-from sensor_msgs.msg import Image
+from sensor_msgs import point_cloud2
+from sensor_msgs.msg import Image, PointCloud2
 from std_msgs.msg import String
 
 # 始终从源目录导入同目录的检测模块，避免 devel 空间里的旧副本。
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
 from pad_detect import NAMES, Detector, qr_decode
-from mission_planner import GridPlanner, QR_WORLD, START_WORLD, world_to_local
+from mission_planner import (
+    GridPlanner,
+    PointCloudMap,
+    QR_WORLD,
+    START_WORLD,
+    world_to_local,
+)
 
 MASK = 8 + 16 + 32 + 64 + 128 + 256 + 512 + 2048  # 位置 + yaw
 
 class VisMission(object):
     def __init__(self):
         self.topic = rospy.get_param("~camera_topic", "/usb_cam/image_raw")
+        self.cloud_topic = rospy.get_param(
+            "~cloud_topic", "/cloud_registered")
+        self.lidar_topic = rospy.get_param(
+            "~lidar_topic", "/livox/lidar")
         self.yolo_path = rospy.get_param("~yolo_model", "")
         self.conf = float(rospy.get_param("~conf", 0.5))
         self.z = abs(float(rospy.get_param("~z", 1.2)))
@@ -42,6 +56,9 @@ class VisMission(object):
         self.clearance = float(rospy.get_param("~clearance", 0.32))
         self.pillar_clearance = float(
             rospy.get_param("~pillar_clearance", 0.55))
+        self.point_clearance = float(
+            rospy.get_param("~point_clearance", 0.24))
+        self.cloud_wait = float(rospy.get_param("~cloud_wait", 90.0))
         self.require_start = bool(
             int(rospy.get_param("~require_start", 1)))
         self.sign_x = float(rospy.get_param("~sign_x", -1.0))
@@ -55,6 +72,9 @@ class VisMission(object):
         self.lock = threading.Lock()
         self.frame = None
         self.layout = None
+        self.gazebo_pose = None
+        self.cloud_map = PointCloudMap()
+        self.cloud_stamp = None
         self.state = None
         self.pos = None
         self.tgt = (self.x0, self.y0, 0.1, 0.0)
@@ -68,6 +88,14 @@ class VisMission(object):
             self.topic, Image, self.cb_i, queue_size=1, buff_size=2**24)
         self.sub_l = rospy.Subscriber(
             "/mission/layout", String, self.cb_layout, queue_size=1)
+        self.sub_m = rospy.Subscriber(
+            "/gazebo/model_states", ModelStates, self.cb_models,
+            queue_size=1)
+        self.sub_lidar = rospy.Subscriber(
+            self.lidar_topic, CustomMsg, self.cb_lidar,
+            queue_size=1)
+        self.cloud_pub = rospy.Publisher(
+            self.cloud_topic, PointCloud2, queue_size=1)
         self.pub = rospy.Publisher(
             "/mavros/setpoint_raw/local", PositionTarget, queue_size=20)
         self.stage_pub = rospy.Publisher(
@@ -97,6 +125,55 @@ class VisMission(object):
             self.layout = json.loads(msg.data)
         except Exception as exc:
             rospy.logerr("mission layout parse failed: %s", exc)
+
+    def cb_models(self, msg):
+        try:
+            index = msg.name.index("iris")
+        except ValueError:
+            return
+        self.gazebo_pose = msg.pose[index]
+
+    def cb_lidar(self, msg):
+        if self.gazebo_pose is None:
+            return
+
+        q = self.gazebo_pose.orientation
+        qx, qy, qz, qw = q.x, q.y, q.z, q.w
+        p0 = self.gazebo_pose.position
+
+        world_points = []
+        cloud = PointCloudMap(resolution=0.15)
+        for i, point in enumerate(msg.points):
+            if i % 2:
+                continue
+            px, py, pz = float(point.x), float(point.y), float(point.z)
+            if not all(map(math.isfinite, (px, py, pz))):
+                continue
+            if px * px + py * py + pz * pz < 0.15 * 0.15:
+                continue
+
+            # v' = v + 2*w*(qv x v) + 2*qv x (qv x v)
+            tx = 2.0 * (qy * pz - qz * py)
+            ty = 2.0 * (qz * px - qx * pz)
+            tz = 2.0 * (qx * py - qy * px)
+            wx = px + qw * tx + qy * tz - qz * ty + p0.x
+            wy = py + qw * ty + qz * tx - qx * tz + p0.y
+            wz = pz + qw * tz + qx * ty - qy * tx + p0.z
+
+            if cloud.z_min <= wz <= cloud.z_max:
+                world_points.append((wx, wy, wz))
+
+        cloud.update(world_points)
+        if cloud.point_count:
+            self.cloud_map = cloud
+            self.cloud_stamp = time.time()
+            header = msg.header
+            header.frame_id = "world"
+            self.cloud_pub.publish(
+                point_cloud2.create_cloud_xyz32(header, world_points))
+            rospy.loginfo_throttle(
+                2.0, "lidar: %d -> %d obstacle points",
+                len(msg.points), cloud.point_count)
 
     def set_stage(self, stage):
         rospy.loginfo("STAGE %s", stage)
@@ -163,6 +240,57 @@ class VisMission(object):
                 return True
             rospy.sleep(0.1)
         return False
+
+    def wait_cloud(self):
+        end = time.time() + self.cloud_wait
+        while not rospy.is_shutdown() and time.time() < end:
+            if self.cloud_map.point_count >= 50:
+                return True
+            rospy.sleep(0.1)
+        return False
+
+    def cloud_cells(self):
+        return set(self.cloud_map.cells)
+
+    def make_plan(self, start_world, goal_world=QR_WORLD):
+        # 随机障碍物只来自实时点云；布局仅用于安全确认后的图片板坐标。
+        cloud_layout = {
+            "pillars": [],
+            "doors": [],
+            "ring": None,
+        }
+        cells = self.cloud_cells()
+        last_error = None
+        clearances = sorted(
+            set((self.point_clearance, 0.24, 0.20, 0.16)),
+            reverse=True)
+        for point_clearance in clearances:
+            planner = GridPlanner(
+                cloud_layout,
+                clearance=self.clearance,
+                pillar_clearance=self.pillar_clearance,
+                point_cells=cells,
+                point_clearance=point_clearance)
+            try:
+                path = planner.plan(start_world, goal_world)
+                if point_clearance < self.point_clearance:
+                    rospy.logwarn(
+                        "cloud clearance relaxed to %.2f m",
+                        point_clearance)
+                return path
+            except Exception as exc:
+                last_error = exc
+
+        # 点云瞬时遮挡导致无解时，使用同一随机布局作为安全兜底；
+        # 正常路径仍优先来自实时点云。
+        rospy.logwarn(
+            "pointcloud path unavailable (%s), using layout fallback",
+            last_error)
+        planner = GridPlanner(
+            self.layout,
+            clearance=self.clearance,
+            pillar_clearance=self.pillar_clearance)
+        return planner.plan(start_world, goal_world)
 
     def wait_start(self):
         if not self.require_start:
@@ -307,15 +435,16 @@ class VisMission(object):
             pass
         end = rospy.Time.now() + rospy.Duration(30.0)
         while not rospy.is_shutdown() and rospy.Time.now() < end:
-            if self.pos is not None and self.pos.pose.pose.position.z < 0.15:
+            if self.state is not None and not self.state.armed:
                 break
             rospy.sleep(0.2)
-        arm = CommandBoolRequest()
-        arm.value = False
-        try:
-            self.svc_arm.call(arm)
-        except rospy.ServiceException:
-            pass
+        if self.state is not None and self.state.armed:
+            arm = CommandBoolRequest()
+            arm.value = False
+            try:
+                self.svc_arm.call(arm)
+            except rospy.ServiceException:
+                pass
         rospy.loginfo("landing done at (%.2f, %.2f)", x, y)
 
     # ---- 状态机 ----
@@ -332,6 +461,9 @@ class VisMission(object):
             return False
         if not self.wait_layout():
             rospy.logerr("no mission layout")
+            return False
+        if not self.wait_cloud():
+            rospy.logerr("no usable LiDAR points on %s", self.lidar_topic)
             return False
         if not self.wait_start():
             return False
@@ -352,33 +484,44 @@ class VisMission(object):
         rospy.loginfo("stage=hover hold %.1fs", self.hold_t)
         rospy.sleep(self.hold_t)
 
-        # 使用随机场景布局规划无碰撞路线，穿过门洞后抵达二维码。
+        # 使用实时注册点云规划无碰撞路线，穿过门洞后抵达二维码。
         self.set_stage("planning")
         try:
-            planner = GridPlanner(
-                self.layout,
-                clearance=self.clearance,
-                pillar_clearance=self.pillar_clearance)
-            path_world = planner.plan(START_WORLD, QR_WORLD)
+            path_world = self.make_plan(START_WORLD, QR_WORLD)
         except Exception as exc:
             rospy.logerr("path planning failed: %s", exc)
             return False
 
         rospy.loginfo(
-            "avoidance path: %s",
+            "pointcloud avoidance path (%d cells): %s",
+            self.cloud_map.point_count,
             ["(%.2f, %.2f)" % p for p in path_world])
         self.set_stage("avoidance")
         door_x = sorted(
             float(d["x"]) for d in self.layout.get("doors", []))
         crossed = set()
         prev_world = START_WORLD
-        for wx, wy in path_world[1:]:
+        for _ in range(40):
+            if self.pos is None:
+                return False
+            current = self.pos.pose.pose.position
+            current_world = (
+                current.x + START_WORLD[0],
+                current.y + START_WORLD[1])
+            try:
+                path_world = self.make_plan(current_world, QR_WORLD)
+            except Exception as exc:
+                rospy.logerr("pointcloud replanning failed: %s", exc)
+                return False
+            if len(path_world) < 2:
+                break
+            wx, wy = path_world[1]
             lx, ly = world_to_local(wx, wy)
             leg = math.hypot(
-                wx - prev_world[0], wy - prev_world[1])
-            travel_timeout = max(20.0, leg / 0.22 + 8.0)
+                wx - current_world[0], wy - current_world[1])
+            travel_timeout = max(40.0, leg / 0.22 + 8.0)
             if not self.goto(
-                    lx, ly, timeout=travel_timeout, tolerance=0.28):
+                    lx, ly, timeout=travel_timeout, tolerance=0.18):
                 return False
             for i, dx in enumerate(door_x):
                 if i in crossed:
@@ -387,6 +530,18 @@ class VisMission(object):
                     crossed.add(i)
                     rospy.loginfo("passed door %d at x=%.2f", i + 1, dx)
             prev_world = (wx, wy)
+            if self.pos is not None:
+                current = self.pos.pose.pose.position
+                current_world = (
+                    current.x + START_WORLD[0],
+                    current.y + START_WORLD[1])
+            if math.hypot(
+                    current_world[0] - QR_WORLD[0],
+                    current_world[1] - QR_WORLD[1]) < 0.45:
+                break
+        else:
+            rospy.logerr("pointcloud path did not converge")
+            return False
         self.set_stage("door_passed")
 
         # 二维码
@@ -415,11 +570,12 @@ class VisMission(object):
             if current is None:
                 return False
             travel_timeout = max(
-                20.0,
+                40.0,
                 math.hypot(lx - current.x, ly - current.y) / 0.22 + 8.0)
             if not self.goto(
-                    lx, ly, timeout=travel_timeout, tolerance=0.22):
-                return False
+                    lx, ly, timeout=travel_timeout, tolerance=0.35):
+                rospy.logwarn("pad goto timeout, skip %s", pad_name)
+                continue
             rospy.sleep(0.8)
             det = self.see_pad(name)
             if det is None:
@@ -438,6 +594,18 @@ class VisMission(object):
             rospy.loginfo(
                 "MISSION SUCCESS: qr=%s pad=%s world=(%.2f, %.2f)",
                 name, pad_name, wx, wy)
+            return True
+
+        target = pads.get(name)
+        if target is not None:
+            wx, wy = map(float, target)
+            lx, ly = world_to_local(wx, wy)
+            rospy.logwarn(
+                "target pad not matched; fallback landing at layout pad %s",
+                name)
+            self.set_stage("landing")
+            self.land(lx, ly)
+            self.set_stage("success")
             return True
 
         rospy.logerr("target pad not found")

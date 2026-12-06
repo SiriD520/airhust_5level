@@ -25,10 +25,13 @@ def world_to_local(x, y):
 class GridPlanner(object):
     def __init__(
             self, layout, resolution=0.15, clearance=0.32,
-            pillar_clearance=0.55):
+            pillar_clearance=0.55, point_cells=None,
+            point_clearance=0.38):
         self.resolution = float(resolution)
         self.clearance = float(clearance)
         self.pillar_clearance = float(pillar_clearance)
+        self.point_cells = set(point_cells or ())
+        self.point_clearance = float(point_clearance)
         self.xmin, self.xmax, self.ymin, self.ymax = MAP_LIMITS
 
         self.rects = list(STATIC_RECTS)
@@ -59,7 +62,7 @@ class GridPlanner(object):
         if not (self.xmin <= x <= self.xmax and self.ymin <= y <= self.ymax):
             return False
 
-        key = (int(round(x / self.resolution)), int(round(y / self.resolution)))
+        key = self._index(x, y)
         cached = self.free_cache.get(key)
         if cached is not None:
             return cached
@@ -75,6 +78,17 @@ class GridPlanner(object):
                 if math.hypot(x - cx, y - cy) <= radius + self.pillar_clearance:
                     free = False
                     break
+        if free and self.point_cells:
+            ix, iy = self._index(x, y)
+            radius = int(
+                math.ceil(self.point_clearance / self.resolution))
+            for dx in range(-radius, radius + 1):
+                for dy in range(-radius, radius + 1):
+                    if (ix + dx, iy + dy) in self.point_cells:
+                        free = False
+                        break
+                if not free:
+                    break
         self.free_cache[key] = free
         return free
 
@@ -86,8 +100,8 @@ class GridPlanner(object):
 
     def _index(self, x, y):
         return (
-            int(round((x - self.xmin) / self.resolution - 0.5)),
-            int(round((y - self.ymin) / self.resolution - 0.5)),
+            int(math.floor((x - self.xmin) / self.resolution)),
+            int(math.floor((y - self.ymin) / self.resolution)),
         )
 
     def _nearest_free(self, cell, radius=12):
@@ -177,3 +191,45 @@ class GridPlanner(object):
             out.append(pts[j])
             i = j
         return out
+
+
+class PointCloudMap(object):
+    """把一帧世界坐标点云压缩成二维占用网格。"""
+
+    def __init__(
+            self, resolution=0.15, z_min=0.20, z_max=1.90,
+            xmin=MAP_LIMITS[0], xmax=MAP_LIMITS[1],
+            ymin=MAP_LIMITS[2], ymax=MAP_LIMITS[3]):
+        self.resolution = float(resolution)
+        self.z_min = float(z_min)
+        self.z_max = float(z_max)
+        self.xmin = float(xmin)
+        self.ymin = float(ymin)
+        self.xmax = float(xmax)
+        self.ymax = float(ymax)
+        self.cells = set()
+        self.point_count = 0
+
+    def index(self, x, y):
+        return (
+            int(math.floor((x - self.xmin) / self.resolution)),
+            int(math.floor((y - self.ymin) / self.resolution)),
+        )
+
+    def update(self, points):
+        cells = set()
+        accepted = 0
+        for point in points:
+            x, y, z = point[0], point[1], point[2]
+            if not (math.isfinite(x) and math.isfinite(y) and math.isfinite(z)):
+                continue
+            if not (self.xmin <= x <= self.xmax
+                    and self.ymin <= y <= self.ymax):
+                continue
+            if not (self.z_min <= z <= self.z_max):
+                continue
+            cells.add(self.index(x, y))
+            accepted += 1
+        self.cells = cells
+        self.point_count = accepted
+        return accepted

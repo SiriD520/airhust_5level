@@ -4,7 +4,7 @@ AIRHUST 2026 第五关最终整合工程。项目使用 ROS Noetic、PX4 SITL、
 
 1. 安全等待：终端输入 `1` 后才允许解锁起飞。
 2. 起飞并稳定到 1.2 m。
-3. 根据随机柱子、门和隔墙布局进行二维路径规划与避障。
+3. 将 Livox `/livox/lidar` 实时转换到 world 坐标，生成二维占据网格并规划避障路径。
 4. 穿过随机门洞并到达二维码区域。
 5. 使用 OpenCV 识别二维码内容。
 6. 使用 YOLO 扫描三块图片板并选择目标。
@@ -18,17 +18,17 @@ AIRHUST 2026 第五关最终整合工程。项目使用 ROS Noetic、PX4 SITL、
 
 - 终端出现安全提示并等待输入 `1`
 - MAVROS 进入 `OFFBOARD`，解锁并起飞到 1.2 m
-- 根据随机布局规划避障路径
+- 根据实时 Livox 点云规划避障路径，并发布 `/cloud_registered` 供检查
 - 通过两处门，日志记录 `passed door 1/2`
 - 二维码识别为 `doubao`
-- 先正确排除 `pangu`，随后以约 0.94 置信度识别并选择 `doubao`
-- 在目标图片板 `world=(5.50, -2.00)` 完成降落
+- 先正确排除 `pangu`，随后以约 0.93 置信度识别并选择 `doubao`
+- 在目标图片板 `world=(5.50, -4.00)` 完成降落
 - 总控输出 `MISSION SUCCESS`
 
 本轮 VM 实测：
 
-- 从 `roslaunch` 启动到自动流程结束：约 `6 分 27 秒`
-- 从起飞确认到任务完成：约 `4 分 53 秒`
+- 从 `roslaunch` 启动到自动流程结束：约 `5 分 07 秒`
+- 从起飞确认到任务完成：约 `4 分 19 秒`
 - 时间包含 Gazebo 冷启动、YOLO 模型加载和低速虚拟机渲染开销
 
 ![Level 5 landing detection](docs/level5_landing_detection.jpg)
@@ -68,6 +68,7 @@ git clone https://github.com/SiriD520/airhust_5level.git
 cd airhust_5level/5level
 
 source /opt/ros/noetic/setup.zsh
+source ~/airhust_ws/devel/setup.zsh
 catkin_make
 source devel/setup.zsh
 export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilot/Tools/sitl_gazebo

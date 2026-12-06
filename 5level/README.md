@@ -44,6 +44,7 @@
 ```bash
 # 在独立仓库的 5level 目录中运行
 source /opt/ros/noetic/setup.zsh
+source ~/airhust_ws/devel/setup.zsh
 catkin_make
 source devel/setup.zsh
 export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilot/Tools/sitl_gazebo

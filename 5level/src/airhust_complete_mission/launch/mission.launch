@@ -73,6 +73,10 @@
     <arg name="scan_tries" default="15"/>
     <arg name="clearance" default="0.32"/>
     <arg name="pillar_clearance" default="0.55"/>
+    <arg name="point_clearance" default="0.24"/>
+    <arg name="cloud_wait" default="90.0"/>
+    <arg name="cloud_topic" default="/cloud_registered"/>
+    <arg name="lidar_topic" default="/livox/lidar"/>
     <arg name="require_start" default="true"/>
     <arg name="sign_x" default="-1.0"/>
     <arg name="sign_y" default="-1.0"/>
@@ -92,6 +96,10 @@
       <param name="scan_tries" value="$(arg scan_tries)"/>
       <param name="clearance" value="$(arg clearance)"/>
       <param name="pillar_clearance" value="$(arg pillar_clearance)"/>
+      <param name="point_clearance" value="$(arg point_clearance)"/>
+      <param name="cloud_wait" value="$(arg cloud_wait)"/>
+      <param name="cloud_topic" value="$(arg cloud_topic)"/>
+      <param name="lidar_topic" value="$(arg lidar_topic)"/>
       <param name="require_start" value="$(arg require_start)"/>
       <param name="sign_x" value="$(arg sign_x)"/>
       <param name="sign_y" value="$(arg sign_y)"/>
