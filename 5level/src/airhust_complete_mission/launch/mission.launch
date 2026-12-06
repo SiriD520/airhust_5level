@@ -24,7 +24,7 @@
     <arg name="gcs_url" default="udp://@127.0.0.1:14550"/>
     <arg name="respawn_mavros" default="false"/>
     <!-- PX4 -->
-    <arg name="interactive" default="true"/>
+    <arg name="interactive" default="false"/>
     <!-- 随机布置 -->
     <arg name="randomize" default="true"/>
     <arg name="seed" default="0"/>

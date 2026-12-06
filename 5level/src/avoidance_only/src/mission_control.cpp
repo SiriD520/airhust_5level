@@ -205,11 +205,14 @@ int main(int argc, char** argv) {
   std::cout << "安全检查：输入 1 并回车后解锁起飞" << std::endl;
   bool start_ok = false;
   while (ros::ok() && std::getline(std::cin, start_line)) {
+    if (!start_line.empty() && start_line.back() == '\r') {
+      start_line.pop_back();
+    }
     if (start_line == "1") {
       start_ok = true;
       break;
     }
-    ROS_ERROR("未输入 1，任务取消");
+    ROS_ERROR("未输入 1，任务取消，实际输入=[%s]", start_line.c_str());
     return 1;
   }
   if (!start_ok) {
@@ -267,7 +270,7 @@ int main(int argc, char** argv) {
     rate.sleep();
   }
 
-  if (!waitForLayout(rate, 20.0)) {
+  if (!waitForLayout(rate, 60.0)) {
     ROS_ERROR("no mission layout (gates/pads)");
     return 1;
   }
