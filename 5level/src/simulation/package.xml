@@ -12,4 +12,5 @@
   <exec_depend>rospy</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>gazebo_msgs</exec_depend>
+  <exec_depend>airhust_complete_mission</exec_depend>
 </package>

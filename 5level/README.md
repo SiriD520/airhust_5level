@@ -3,6 +3,10 @@
 本目录是 AIRHUST Level 5 Vision Mission 的 Catkin 工作空间。上层
 `README.md` 包含完整的环境、构建、运行和训练说明。
 
+最终版本通过 `mission_control.py` 统一起飞、随机场景避障、穿门、
+二维码识别、YOLO 选板和降落。`roslaunch` 后会等待输入 `1`
+作为起飞安全确认。
+
 ## 原始任务说明
 
 亲爱的学弟学妹们，恭喜你们已经完成了airhust梯队任务的前4关，来到了最后一关

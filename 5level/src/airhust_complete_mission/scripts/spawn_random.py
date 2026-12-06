@@ -142,7 +142,7 @@ class Spawner(object):
             for j, (cy, length) in enumerate(segs):
                 name = "door%d_%d" % (i + 1, j + 1)
                 self.spawn(name, box_sdf(name, "0.2 %s 2" % length), x, cy, 1.0)
-            info.append((x, slot))
+            info.append({"x": x, "slot": slot, "segments": segs})
         return info
 
     def ring(self):
@@ -175,12 +175,26 @@ def main():
     answer, layout = sp.vision()
 
     pub = rospy.Publisher("/mission/qr_text", String, queue_size=1, latch=True)
+    layout_pub = rospy.Publisher(
+        "/mission/layout", String, queue_size=1, latch=True)
     rospy.sleep(0.5)
     pub.publish(String(data=answer))
+    layout_pub.publish(String(data=json.dumps({
+        "answer": answer,
+        "pillars": pillars,
+        "doors": doors,
+        "ring": ring,
+        "pads": {
+            name: [5.5, y]
+            for name, y in layout.items()
+        },
+    })))
 
     rospy.loginfo("=" * 46)
     rospy.loginfo("柱子: %s" % ["(%.2f, %.2f)" % p for p in pillars])
-    rospy.loginfo("门:   %s" % [("x=%.2f/%s" % (x, ["左", "中", "右"][s])) for x, s in doors])
+    rospy.loginfo("门:   %s" % [
+        ("x=%.2f/%s" % (d["x"], ["左", "中", "右"][d["slot"]]))
+        for d in doors])
     rospy.loginfo("方环: (%.2f, %.2f)" % ring)
     rospy.loginfo("二维码内容: %s" % answer)
     rospy.loginfo("图片位置: %s" % layout)

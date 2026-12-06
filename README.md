@@ -1,24 +1,35 @@
 # AIRHUST 5level
 
-AIRHUST 2026 第五关视觉任务独立工程。项目使用 ROS Noetic、PX4 SITL、Gazebo、MAVROS、OpenCV 和 YOLO，实现：
+AIRHUST 2026 第五关最终整合工程。项目使用 ROS Noetic、PX4 SITL、Gazebo、MAVROS、OpenCV 和 YOLO，通过一个总控状态机完成：
 
-1. 从起步区起飞并进入右侧通道。
-2. 飞到二维码区域，解码 `doubao`、`qianwen` 或 `pangu`。
-3. 使用 YOLO 扫描三块图片板，找到二维码指定的目标。
-4. 根据检测框像素偏差修正位置。
-5. 对准目标后自动降落。
+1. 安全等待：终端输入 `1` 后才允许解锁起飞。
+2. 起飞并稳定到 1.2 m。
+3. 根据随机柱子、门和隔墙布局进行二维路径规划与避障。
+4. 穿过随机门洞并到达二维码区域。
+5. 使用 OpenCV 识别二维码内容。
+6. 使用 YOLO 扫描三块图片板并选择目标。
+7. 对准目标后自动降落。
 
-障碍物和门/环阶段被有意跳过，无人机直接沿通道进入视觉识别区。
+主入口是 `airhust_complete_mission/launch/mission.launch`。`airhust_simulation` 的同名 launch 是兼容入口，也会转发到同一个总控状态机。
 
-## 验证结果
+## 最终验证
 
-工程已在 Ubuntu 20.04 + ROS Noetic + PX4 SITL 虚拟机中完整运行：
+工程已在 Ubuntu 20.04 + ROS Noetic + PX4 SITL 虚拟机完成整轮验证：
 
-- 下视相机以约 15-20 Hz 发布 `/usb_cam/image_raw`
-- MAVROS 成功进入 `OFFBOARD`、解锁并起飞到 1.2 m
-- 二维码识别为 `qianwen`
-- YOLO 正确排除 `pangu`，以约 0.98 置信度识别 `qianwen`
-- 自动对准后降落，飞控报告 `Disarmed by landing`
+- 终端出现安全提示并等待输入 `1`
+- MAVROS 进入 `OFFBOARD`，解锁并起飞到 1.2 m
+- 根据随机布局规划避障路径
+- 通过两处门，日志记录 `passed door 1/2`
+- 二维码识别为 `doubao`
+- 先正确排除 `pangu`，随后以约 0.94 置信度识别并选择 `doubao`
+- 在目标图片板 `world=(5.50, -2.00)` 完成降落
+- 总控输出 `MISSION SUCCESS`
+
+本轮 VM 实测：
+
+- 从 `roslaunch` 启动到自动流程结束：约 `6 分 27 秒`
+- 从起飞确认到任务完成：约 `4 分 53 秒`
+- 时间包含 Gazebo 冷启动、YOLO 模型加载和低速虚拟机渲染开销
 
 ![Level 5 landing detection](docs/level5_landing_detection.jpg)
 
@@ -27,33 +38,28 @@ AIRHUST 2026 第五关视觉任务独立工程。项目使用 ROS Noetic、PX4 S
 ```text
 airhust_5level/
 ├── 5level/                         # Catkin 工作空间
-│   └── src/airhust_complete_mission
-│       ├── launch/mission.launch
-│       ├── models/
-│       │   ├── pad_yolo.pt         # 已训练权重
-│       │   └── ...
-│       ├── scripts/
-│       │   ├── seesee.py           # 飞行与任务状态机
-│       │   ├── pad_detect.py       # 二维码和 YOLO 检测
-│       │   ├── spawn_random.py     # 随机场景生成
-│       │   └── train.py            # 合成数据和 YOLO 训练
-│       └── worlds/mission.world
+│   └── src/
+│       ├── airhust_complete_mission
+│       │   ├── launch/mission.launch
+│       │   ├── models/pad_yolo.pt
+│       │   └── scripts/
+│       │       ├── mission_control.py  # 总控状态机
+│       │       ├── mission_planner.py  # 随机场景路径规划
+│       │       ├── pad_detect.py       # 二维码与 YOLO
+│       │       ├── spawn_random.py     # 随机场景
+│       │       └── train.py
+│       ├── avoidance_only
+│       └── simulation
 └── docs/
 ```
 
 ## 环境要求
 
-- Ubuntu 20.04
-- ROS Noetic
-- Gazebo 11
+- Ubuntu 20.04、ROS Noetic、Gazebo 11
 - PX4-Autopilot SITL，默认位于 `~/PX4-Autopilot`
-- MAVROS 和 `mavros_msgs`
+- MAVROS、`mavros_msgs`
 - Python 3、`opencv-python`、`ultralytics`
 - ROS 包：`cv_bridge`、`gazebo_ros`、`gazebo_msgs`、`rospkg`
-
-VTOL 下视相机使用 PX4 的 `model://iris`。部分教程镜像中的
-`~/airhust_ws/src/simulation/models/iris/model.sdf` 是自包含模型，会导致 Gazebo
-递归加载并耗尽内存，因此本工程的模型搜索顺序始终把 PX4 模型放在前面。
 
 ## 构建与运行
 
@@ -69,39 +75,46 @@ export ROS_PACKAGE_PATH=$ROS_PACKAGE_PATH:$HOME/PX4-Autopilot:$HOME/PX4-Autopilo
 roslaunch airhust_complete_mission mission.launch
 ```
 
-常用参数：
+`roslaunch` 启动后，在各节点和相机准备完成时，终端会显示：
+
+```text
+输入 1 确认起飞:
+```
+
+只有输入 `1` 并回车才会进入 OFFBOARD 和解锁流程。输入其他内容会取消任务。
+
+可调整参数：
 
 ```bash
 roslaunch airhust_complete_mission mission.launch \
   conf:=0.5 \
   fly_z:=1.2 \
-  px_tol:=45 \
-  tol:=0.18
+  scan_tries:=15 \
+  clearance:=0.32 \
+  pillar_clearance:=0.55
 ```
 
 - `conf`：YOLO 置信度阈值
-- `fly_z`：巡航高度，单位米
-- `px_tol`：目标居中允许的像素误差
-- `tol`：航点位置容差，单位米
+- `fly_z`：巡航高度
+- `scan_tries`：每块图片板最多检测次数
+- `clearance`：门和墙体的路径安全间距
+- `pillar_clearance`：柱子的路径安全半径
+- `require_start`：起飞安全确认，默认 `true`
+
+兼容入口：
+
+```bash
+roslaunch airhust_simulation mission.launch
+```
 
 ## 重新训练
-
-模型权重已包含在 `5level/src/airhust_complete_mission/models/pad_yolo.pt`。
-如需重新生成数据并训练：
 
 ```bash
 cd airhust_5level/5level/src/airhust_complete_mission
 python3 scripts/train.py
 ```
 
-训练集由脚本按需生成，不纳入 Git 仓库。
-
-## 主要实现
-
-- `seesee.py`：20 Hz 位置设定点、OFFBOARD 解锁、起飞、航点、二维码投票、YOLO 扫描、像素对准和降落。
-- `pad_detect.py`：OpenCV 二维码解码和 Ultralytics YOLO 推理。
-- `spawn_random.py`：随机生成柱子、门、方环、二维码和图片板。
-- `mission.world`：第五关场地及无人机起飞点。
+模型权重已包含在 `models/pad_yolo.pt`，训练图片按需生成，不纳入 Git。
 
 ## License
 

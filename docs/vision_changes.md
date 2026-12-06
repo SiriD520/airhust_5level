@@ -54,6 +54,9 @@ roslaunch airhust_simulation cloud_register_mapping.launch model_name:=iris
 
 ## 5. 当前状态
 
+> 2026-12-06 更新：以下“未完成”项已由 `mission_control.py` 统一状态机
+> 完成。最终验证见 `docs/final_integration.md`。
+
 已完成：
 
 - 团队仓库可编译
