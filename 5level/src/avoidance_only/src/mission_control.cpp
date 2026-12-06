@@ -277,13 +277,13 @@ int main(int argc, char** argv) {
 
   for (const GatePoint& gate : g_gates) {
     ROS_INFO("gate target (%.2f, %.2f)", gate.x, gate.y);
-    if (!navigate(setpoint_pub, rate, gate.x, gate.y, 0.35f, 40.0)) {
+    if (!navigate(setpoint_pub, rate, gate.x, gate.y, 0.9f, 40.0)) {
       ROS_ERROR("failed to pass gate (%.2f, %.2f)", gate.x, gate.y);
       return 1;
     }
   }
 
-  if (!navigate(setpoint_pub, rate, g_qr_x, g_qr_y, 0.5f, 60.0)) {
+  if (!navigate(setpoint_pub, rate, g_qr_x, g_qr_y, 1.0f, 60.0)) {
     ROS_ERROR("failed to reach QR zone");
     return 1;
   }
@@ -310,7 +310,7 @@ int main(int argc, char** argv) {
     const float approach_x = pad.x - 1.0f;
     ROS_INFO("scan pad %s at (%.2f, %.2f)", pad.name.c_str(),
              approach_x, pad.y);
-    if (!navigate(setpoint_pub, rate, approach_x, pad.y, 0.35f, 40.0)) {
+    if (!navigate(setpoint_pub, rate, approach_x, pad.y, 0.5f, 40.0)) {
       continue;
     }
 
@@ -347,7 +347,7 @@ int main(int argc, char** argv) {
             local_pos.pose.pose.position.x - g_sign_x * dx * g_scale_x;
         const float ay =
             local_pos.pose.pose.position.y - g_sign_y * dy * g_scale_y;
-        if (!navigate(setpoint_pub, rate, ax, ay, 0.15f, 5.0)) {
+        if (!navigate(setpoint_pub, rate, ax, ay, 0.3f, 5.0)) {
           break;
         }
       }
