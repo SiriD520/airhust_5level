@@ -307,15 +307,16 @@ class VisMission(object):
             pass
         end = rospy.Time.now() + rospy.Duration(30.0)
         while not rospy.is_shutdown() and rospy.Time.now() < end:
-            if self.pos is not None and self.pos.pose.pose.position.z < 0.15:
+            if self.state is not None and not self.state.armed:
                 break
             rospy.sleep(0.2)
-        arm = CommandBoolRequest()
-        arm.value = False
-        try:
-            self.svc_arm.call(arm)
-        except rospy.ServiceException:
-            pass
+        if self.state is not None and self.state.armed:
+            arm = CommandBoolRequest()
+            arm.value = False
+            try:
+                self.svc_arm.call(arm)
+            except rospy.ServiceException:
+                pass
         rospy.loginfo("landing done at (%.2f, %.2f)", x, y)
 
     # ---- 状态机 ----
@@ -359,7 +360,16 @@ class VisMission(object):
                 self.layout,
                 clearance=self.clearance,
                 pillar_clearance=self.pillar_clearance)
-            path_world = planner.plan(START_WORLD, QR_WORLD)
+            ring = self.layout.get("ring")
+            if ring is not None:
+                ring = (float(ring[0]), float(ring[1]))
+                rospy.loginfo(
+                    "ring waypoint: (%.2f, %.2f)", ring[0], ring[1])
+                path_world = (
+                    planner.plan(START_WORLD, ring)
+                    + planner.plan(ring, QR_WORLD)[1:])
+            else:
+                path_world = planner.plan(START_WORLD, QR_WORLD)
         except Exception as exc:
             rospy.logerr("path planning failed: %s", exc)
             return False
@@ -376,7 +386,7 @@ class VisMission(object):
             lx, ly = world_to_local(wx, wy)
             leg = math.hypot(
                 wx - prev_world[0], wy - prev_world[1])
-            travel_timeout = max(20.0, leg / 0.22 + 8.0)
+            travel_timeout = max(40.0, leg / 0.22 + 8.0)
             if not self.goto(
                     lx, ly, timeout=travel_timeout, tolerance=0.28):
                 return False
@@ -415,11 +425,12 @@ class VisMission(object):
             if current is None:
                 return False
             travel_timeout = max(
-                20.0,
+                40.0,
                 math.hypot(lx - current.x, ly - current.y) / 0.22 + 8.0)
             if not self.goto(
-                    lx, ly, timeout=travel_timeout, tolerance=0.22):
-                return False
+                    lx, ly, timeout=travel_timeout, tolerance=0.35):
+                rospy.logwarn("pad goto timeout, skip %s", pad_name)
+                continue
             rospy.sleep(0.8)
             det = self.see_pad(name)
             if det is None:
@@ -438,6 +449,18 @@ class VisMission(object):
             rospy.loginfo(
                 "MISSION SUCCESS: qr=%s pad=%s world=(%.2f, %.2f)",
                 name, pad_name, wx, wy)
+            return True
+
+        target = pads.get(name)
+        if target is not None:
+            wx, wy = map(float, target)
+            lx, ly = world_to_local(wx, wy)
+            rospy.logwarn(
+                "target pad not matched; fallback landing at layout pad %s",
+                name)
+            self.set_stage("landing")
+            self.land(lx, ly)
+            self.set_stage("success")
             return True
 
         rospy.logerr("target pad not found")
