@@ -177,6 +177,12 @@ def main():
     pub = rospy.Publisher("/mission/qr_text", String, queue_size=1, latch=True)
     layout_pub = rospy.Publisher(
         "/mission/layout", String, queue_size=1, latch=True)
+    gate_pub = rospy.Publisher(
+        "/mission/gate_targets", String, queue_size=1, latch=True)
+    pad_pub = rospy.Publisher(
+        "/mission/pad_targets", String, queue_size=1, latch=True)
+    qr_pub = rospy.Publisher(
+        "/mission/qr_target", String, queue_size=1, latch=True)
     rospy.sleep(0.5)
     pub.publish(String(data=answer))
     layout_pub.publish(String(data=json.dumps({
@@ -189,6 +195,31 @@ def main():
             for name, y in layout.items()
         },
     })))
+
+    # C++ 总控使用本地 ENU 坐标：起飞点为原点，世界坐标 = 本地 + (-9.5, -4)。
+    start_x, start_y = -9.5, -4.0
+
+    gate_lines = []
+    for door in doors:
+        slot = door["slot"]
+        lx = door["x"] - start_x
+        if slot == 0:
+            ly = 3.6
+        elif slot == 1:
+            ly = 2.5
+        else:
+            ly = 1.4
+        gate_lines.append("%.2f %.2f" % (lx, ly))
+    gate_pub.publish(String(data="\n".join(gate_lines)))
+
+    pad_lines = []
+    for name, world_pos in layout.items():
+        lx = world_pos[0] - start_x
+        ly = world_pos[1] - start_y
+        pad_lines.append("%s %.2f %.2f" % (name, lx, ly))
+    pad_pub.publish(String(data="\n".join(pad_lines)))
+
+    qr_pub.publish(String(data="%.2f %.2f" % (3.5 - start_x, -4.0 - start_y)))
 
     rospy.loginfo("=" * 46)
     rospy.loginfo("柱子: %s" % ["(%.2f, %.2f)" % p for p in pillars])

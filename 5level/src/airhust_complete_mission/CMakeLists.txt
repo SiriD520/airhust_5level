@@ -8,9 +8,7 @@ catkin_package()
 catkin_install_python(PROGRAMS
   scripts/spawn_random.py
   scripts/pad_detect.py
-  scripts/mission_planner.py
-  scripts/mission_control.py
-  scripts/seesee.py
+  scripts/vision_node.py
   DESTINATION ${CATKIN_PACKAGE_BIN_DESTINATION})
 
 install(DIRECTORY launch worlds models

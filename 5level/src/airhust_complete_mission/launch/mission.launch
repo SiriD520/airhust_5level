@@ -62,50 +62,34 @@
     <node if="$(arg randomize)" name="mission_spawner" pkg="airhust_complete_mission"
           type="spawn_random.py" output="screen"/>
 
-    <!-- 总控状态机：起飞 + 随机场景避障 + 穿门 + 视觉识别 + 降落 -->
+    <!-- Livox 点云转换到世界系：由 C++ 节点完成，供 C++ 总控避障使用 -->
+    <include file="$(find airhust_simulation)/launch/cloud_register_mapping.launch"/>
+
+    <!-- 视觉节点：只负责二维码解码和 YOLO 识别，不做飞行控制 -->
     <arg name="camera_topic" default="/usb_cam/image_raw"/>
     <arg name="yolo_model" default="$(find airhust_complete_mission)/models/pad_yolo.pt"/>
     <arg name="conf" default="0.5"/>
-    <arg name="fly_z" default="1.2"/>
-    <arg name="tol" default="0.18"/>
-    <arg name="hold_t" default="3.0"/>
-    <arg name="px_tol" default="45.0"/>
     <arg name="scan_tries" default="15"/>
-    <arg name="clearance" default="0.32"/>
-    <arg name="pillar_clearance" default="0.55"/>
-    <arg name="point_clearance" default="0.24"/>
-    <arg name="cloud_wait" default="90.0"/>
-    <arg name="cloud_topic" default="/cloud_registered"/>
-    <arg name="lidar_topic" default="/livox/lidar"/>
-    <arg name="require_start" default="true"/>
+    <node name="vision_node" pkg="airhust_complete_mission"
+          type="vision_node.py" output="screen">
+      <param name="camera_topic" value="$(arg camera_topic)"/>
+      <param name="yolo_model" value="$(arg yolo_model)"/>
+      <param name="conf" value="$(arg conf)"/>
+      <param name="scan_tries" value="$(arg scan_tries)"/>
+    </node>
+
+    <!-- C++ 总控：起飞 + 点云避障 + 穿门 + 调用视觉 + 对准降落 -->
     <arg name="sign_x" default="-1.0"/>
     <arg name="sign_y" default="-1.0"/>
     <arg name="scale_x" default="0.0031"/>
     <arg name="scale_y" default="0.0026"/>
-    <arg name="x0" default="0.0"/>
-    <arg name="y0" default="0.0"/>
-    <node name="mission_control" pkg="airhust_complete_mission"
-          type="mission_control.py" output="screen" required="true">
-      <param name="camera_topic" value="$(arg camera_topic)"/>
-      <param name="yolo_model" value="$(arg yolo_model)"/>
-      <param name="conf" value="$(arg conf)"/>
-      <param name="z" value="$(arg fly_z)"/>
-      <param name="tol" value="$(arg tol)"/>
-      <param name="hold_t" value="$(arg hold_t)"/>
-      <param name="px_tol" value="$(arg px_tol)"/>
-      <param name="scan_tries" value="$(arg scan_tries)"/>
-      <param name="clearance" value="$(arg clearance)"/>
-      <param name="pillar_clearance" value="$(arg pillar_clearance)"/>
-      <param name="point_clearance" value="$(arg point_clearance)"/>
-      <param name="cloud_wait" value="$(arg cloud_wait)"/>
-      <param name="cloud_topic" value="$(arg cloud_topic)"/>
-      <param name="lidar_topic" value="$(arg lidar_topic)"/>
-      <param name="require_start" value="$(arg require_start)"/>
+    <arg name="px_tol" default="45.0"/>
+    <node name="mission_control" pkg="avoidance_only"
+          type="mission_control" output="screen" required="true">
       <param name="sign_x" value="$(arg sign_x)"/>
       <param name="sign_y" value="$(arg sign_y)"/>
       <param name="scale_x" value="$(arg scale_x)"/>
       <param name="scale_y" value="$(arg scale_y)"/>
-      <param name="x0" value="$(arg x0)"/>
-      <param name="y0" value="$(arg y0)"/>
+      <param name="px_tol" value="$(arg px_tol)"/>
     </node>
 </launch>

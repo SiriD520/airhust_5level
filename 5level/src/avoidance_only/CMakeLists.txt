@@ -223,6 +223,9 @@ include_directories(
 add_executable(avoidance_node src/avoidance.cpp)
 target_link_libraries(avoidance_node ${catkin_LIBRARIES} ${PCL_LIBRARIES})
 
+add_executable(mission_control src/mission_control.cpp)
+target_link_libraries(mission_control ${catkin_LIBRARIES} ${PCL_LIBRARIES})
+
 add_executable(pillar_detector src/pillar_detector.cpp)
 target_link_libraries(pillar_detector ${catkin_LIBRARIES} ${PCL_LIBRARIES})
 add_executable(gate_detector src/gate_detector.cpp)
