@@ -144,9 +144,12 @@ bool navigate(ros::Publisher& pub, ros::Rate& rate, float gx, float gy,
   return false;
 }
 
-bool waitForLayout(ros::Rate& rate, double timeout) {
+bool waitForLayout(ros::Publisher& pub, ros::Rate& rate, double timeout) {
   ros::Time end = ros::Time::now() + ros::Duration(timeout);
   while (ros::ok() && ros::Time::now() < end) {
+    // 等待布局时继续发位置 setpoint，避免 PX4 因 setpoint 超时进入 failsafe。
+    mission_pos_cruise(0, 0, ALTITUDE, 0, 0.12f);
+    pub.publish(setpoint_raw);
     ros::spinOnce();
     if (!g_gates.empty() && !g_pads.empty()) {
       return true;
@@ -278,7 +281,7 @@ int main(int argc, char** argv) {
     rate.sleep();
   }
 
-  if (!waitForLayout(rate, 60.0)) {
+  if (!waitForLayout(setpoint_pub, rate, 60.0)) {
     ROS_ERROR("no mission layout (gates/pads)");
     return 1;
   }
